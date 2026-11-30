@@ -23,7 +23,7 @@ Ruleset `protection-main`, statut **Active**, appliqué à la branche par défau
 | Require branches to be up to date before merging | La CI doit avoir tourné sur la branche à jour avec `main` : le code fusionné est exactement celui qui a été testé. |
 
 Fichiers de contribution ajoutés par la PR #1 :
-- `.github/CODEOWNERS` : désigne les relecteurs obligatoires par chemin (tout le dépôt pour le binôme, `/.github/workflows/` pour sulispurz) ;
+- `.github/CODEOWNERS` : désigne les relecteurs obligatoires par chemin (tout le dépôt et `/.github/workflows/` attribués à sulispurz) ;
 - `.github/pull_request_template.md` : impose une description structurée de chaque PR (pourquoi, quoi, comment tester, impact sécurité).
 
 Organisation qui en découle : la combinaison « Require review from Code Owners » et « `/.github/workflows/` @sulispurz » impose qu'une PR modifiant les workflows soit approuvée par sulispurz. Comme l'auteur d'une PR ne peut pas l'approuver lui-même, les PR de CI (#3 et #4) ont été ouvertes par Tarmi95 et approuvées par sulispurz.
