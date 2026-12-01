@@ -165,6 +165,7 @@ flowchart LR
 | Retour arrière avec échec explicite | `rollback.yml` | §7.1 et §7.4 (testé avec `9.9.9`) |
 | Temps de restauration mesuré | exercice d'incident | §7.3 |
 | Trois pistes d'amélioration | — | §8 |
+| Bonus : Compose et Kubernetes | `docker-compose.yml`, `k8s/` | §10 |
 
 ---
 
@@ -511,6 +512,67 @@ Le sujet exige que le retour arrière **échoue explicitement si l'image n'exist
 | *Prevent self-review* : celui qui fusionne ne peut pas approuver la production | La fusion est faite par sulispurz, l'approbation par Tarmi95 |
 | Deux runs CD presque identiques dans l'onglet Actions | Distinguer le run de la fusion (`main`, release ignorée) de celui du tag (`v1.1.0`, release exécutée) |
 | Premier rollback bloqué faute d'approbateur | Run annulé, mesure refaite avec l'approbateur prévenu, et piste d'amélioration n°1 |
+
+### 10. Bonus
+
+| Bonus proposé | Réalisé ? | Raison |
+|---|---|---|
+| `docker-compose.yml` pour lancer en local | ✅ Oui | Testé : appli démarrée et `healthy` |
+| Manifeste Kubernetes (Deployment + Service) | ✅ Oui | Validé avec **kubeconform** contre les schémas Kubernetes officiels (2 ressources valides, 0 erreur) |
+| release-please | ❌ Non, choix argumenté | Voir §10.3 |
+
+#### 10.1 `docker-compose.yml` : lancer VinciTasks en une commande
+
+| Paramètre | Valeur | Rôle |
+|---|---|---|
+| `build` | contexte `.`, `APP_VERSION=0.0.0-compose` | Reconstruit l'image depuis notre Dockerfile |
+| `ports` | `127.0.0.1:8000:8000` | Appli accessible **uniquement depuis le poste**, pas depuis le réseau |
+| `restart` | `unless-stopped` | Redémarre l'appli si elle plante |
+| Healthcheck | hérité de l'image | Compose affiche l'état `healthy` |
+
+| Commande | Résultat |
+|---|---|
+| `docker compose up -d --build` | Image construite, réseau créé, conteneur démarré |
+| `curl http://localhost:8000/health` | `{"status":"ok","version":"0.0.0-compose"}` |
+| `docker compose ps` (après le premier contrôle) | `Up … (healthy)` |
+| `docker compose down` | Conteneur et réseau supprimés |
+
+![Démarrage avec Compose](captures/j2-bonus-compose-up.png)
+![Conteneur healthy](captures/j2-bonus-compose-healthy.png)
+
+> [!TIP]
+> **Ce que j'ai compris.** Compose remplace une suite de commandes `docker build` et `docker run` avec leurs options par un fichier versionné. Tout le monde lance l'appli de la même façon, avec une seule commande.
+
+#### 10.2 Manifeste Kubernetes (`k8s/deployment.yaml`, `k8s/service.yaml`)
+
+| Élément | Valeur | Pourquoi |
+|---|---|---|
+| `replicas` | 3 | Si un pod tombe, les autres continuent de répondre |
+| `strategy` | `RollingUpdate`, `maxSurge: 1`, `maxUnavailable: 0` | Mise à jour pod par pod : un nouveau pod démarre **avant** qu'un ancien s'arrête, donc aucune coupure |
+| `readinessProbe` | `GET /health` sur le port 8000, toutes les 5 s | Un pod ne reçoit du trafic **que lorsqu'il répond** |
+| `livenessProbe` | `GET /health`, toutes les 10 s | Un pod bloqué est redémarré automatiquement |
+| `securityContext` | `runAsNonRoot`, `runAsUser: 10001`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false` | Même logique de sécurité que le Dockerfile |
+| Volume `/tmp` | `emptyDir` | Seul endroit inscriptible, pour la base SQLite |
+| `resources` | requests 50m / 64Mi, limits 250m / 256Mi | Un pod ne peut pas accaparer le nœud |
+| Image | `ghcr.io/sulispurz/vincitasks:1.1.0` | Version publiée par notre pipeline |
+| Service | `ClusterIP`, port 80 vers 8000 | Adresse stable qui répartit le trafic entre les 3 pods |
+
+```mermaid
+flowchart LR
+    S["Service vincitasks<br/>port 80"] --> P1["Pod 1<br/>:8000"]
+    S --> P2["Pod 2<br/>:8000"]
+    S --> P3["Pod 3<br/>:8000"]
+    R["readinessProbe /health"] -.->|autorise le trafic| P1
+```
+
+Validation : `kubeconform -summary k8s/` donne `2 resources found in 2 files - Valid: 2, Invalid: 0, Errors: 0`.
+
+> [!IMPORTANT]
+> **Limite connue.** Avec SQLite dans `/tmp`, chaque pod a **sa propre base**, perdue au redémarrage. En production réelle, il faudrait une base partagée (PostgreSQL par exemple). Pour un vrai déploiement, on référencerait aussi l'image **par digest** plutôt que par tag.
+
+#### 10.3 release-please : pourquoi nous ne l'avons pas mis en place
+
+release-please calcule la version à partir des Conventional Commits et crée lui-même le tag et la release. Mais un tag créé avec le `GITHUB_TOKEN` **ne déclenche aucun autre workflow** : notre `cd.yml`, déclenché par les tags `v*.*.*`, ne se lancerait plus et les versions ne seraient plus déployées. Il faudrait un jeton personnel ou une GitHub App stockés en secret, ce qui ajoute un secret à gérer. Nous avons préféré garder une chaîne qui fonctionne, et notons ce point comme amélioration possible.
 
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
