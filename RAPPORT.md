@@ -397,6 +397,19 @@ Résumé écrit par le job de production :
 
 ---
 
+#### 5.5 Preuve du test de fumée
+
+Après chaque déploiement, le script `scripts/smoke-test.sh` interroge l'endpoint `/health`
+de l'application (jusqu'à 20 tentatives) et vérifie que la version renvoyée correspond
+exactement à l'image déployée. En cas d'échec, le script sort en `exit 1` et le pipeline
+s'arrête ; en cas de succès, il sort en `exit 0`.
+
+![Test de fumée réussi](captures/j2-smoke-test-ok.png)
+
+- Version attendue : `sha-1f7498b` (commit du merge)
+- Réponse de l'application : `{"status":"ok","version":"sha-1f7498b"}`
+- Résultat : ✅ test réussi (`exit 0`), la version déployée est bien la bonne.
+
 ### 6. Release v1.1.0 (PR #10)
 
 #### 6.1 Le job `release`
@@ -577,3 +590,5 @@ release-please calcule la version à partir des Conventional Commits et crée lu
 ## Jour 3 – Sécurité dans le pipeline (secrets, SAST, SCA)
 
 ## Jour 4 – DAST, non-régression, performance du pipeline
+
+
