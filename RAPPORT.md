@@ -162,7 +162,7 @@ flowchart LR
 | Environnements recette et production protégés | Settings > Environments | §4 |
 | Déploiement par digest, test de fumée, résumé | `cd.yml`, scripts | §5 |
 | Release automatique sur tag uniquement | `cd.yml`, job `release` | §6 |
-| Retour arrière avec échec explicite | `rollback.yml` | §7 |
+| Retour arrière avec échec explicite | `rollback.yml` | §7.1 et §7.4 (testé avec `9.9.9`) |
 | Temps de restauration mesuré | exercice d'incident | §7.3 |
 | Trois pistes d'amélioration | — | §8 |
 
@@ -470,6 +470,25 @@ Le sujet associe la 1.1.0 au champ `priority` : il est **facultatif**, vaut `nor
 
 ![Retour arrière réussi](captures/j2-rollback2-succes.png)
 ![Résumé du retour arrière](captures/j2-rollback-resume.png)
+
+#### 7.4 Test du cas d'erreur : version inexistante
+
+Le sujet exige que le retour arrière **échoue explicitement si l'image n'existe pas**. Nous l'avons vérifié en lançant le workflow avec la version `9.9.9`, qui n'a jamais été publiée.
+
+| Étape | Résultat |
+|---|---|
+| Lancement de *Rollback production* avec `9.9.9` (run #3) | Le run attend l'approbation de la production, comme un vrai retour arrière |
+| Approbation par Tarmi95 (« Test d'échec : version inexistante ») | Le job démarre |
+| Contrôle du format `X.Y.Z` | Réussi : `9.9.9` est bien formé |
+| `docker pull ghcr.io/sulispurz/vincitasks:9.9.9` | Échec : `not found` |
+| Message affiché | `Error: L'image ghcr.io/sulispurz/vincitasks:9.9.9 n'existe pas sur GHCR` |
+| Résultat du run | **Failure** : rien n'est déployé, la production en place n'est pas touchée |
+
+> [!TIP]
+> **Ce que j'ai compris.** Le workflow vérifie que l'image existe **avant** de supprimer le conteneur en place. Une erreur de saisie pendant un incident ne peut donc pas aggraver la situation en arrêtant la production pour rien, et le message dit clairement pourquoi le retour arrière a échoué.
+
+![Run de rollback en échec](captures/j2-rollback-echec.png)
+![Message d'erreur explicite](captures/j2-rollback-echec-message.png)
 
 ---
 
