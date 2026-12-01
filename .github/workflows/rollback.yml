@@ -1,0 +1,69 @@
+name: Rollback production
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à restaurer (ex. 1.0.0)"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  rollback:
+    name: Retour arrière en production
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Vérifier et tirer l'image demandée
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Format de version invalide : '$VERSION' (attendu : X.Y.Z)"
+            exit 1
+          fi
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}"
+          if ! docker pull "$IMAGE"; then
+            echo "::error::L'image $IMAGE n'existe pas sur GHCR"
+            exit 1
+          fi
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "DEBUT=$(date '+%H:%M:%S')" >> "$GITHUB_ENV"
+
+      - name: Déployer la version demandée
+        run: bash scripts/deploy.sh production "$IMAGE"
+
+      - name: Test de fumée
+        env:
+          VERSION: ${{ inputs.version }}
+        run: bash scripts/smoke-test.sh "$VERSION"
+
+      - name: Résumé du retour arrière
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          {
+            echo "## Retour arrière réussi"
+            echo ""
+            echo "| Élément | Valeur |"
+            echo "|---|---|"
+            echo "| Image restaurée | \`${IMAGE}\` |"
+            echo "| Version | ${VERSION} |"
+            echo "| Déclenché par | ${GITHUB_ACTOR} |"
+            echo "| Début du déploiement | ${DEBUT} (UTC) |"
+            echo "| Test de fumée réussi | $(date '+%H:%M:%S') (UTC) |"
+          } >> "$GITHUB_STEP_SUMMARY"
