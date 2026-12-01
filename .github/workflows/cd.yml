@@ -14,6 +14,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      image: ${{ steps.ref.outputs.image }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,3 +51,81 @@ jobs:
             APP_VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Référence immuable de l'image (par digest)
+        id: ref
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}@${DIGEST}" >> "$GITHUB_OUTPUT"
+
+  deploy-recette:
+    name: Déploiement recette
+    needs: image
+    runs-on: ubuntu-latest
+    environment: recette
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Déployer par digest
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: bash scripts/deploy.sh recette "$IMAGE"
+
+      - name: Test de fumée
+        env:
+          VERSION: ${{ needs.image.outputs.version }}
+        run: bash scripts/smoke-test.sh "$VERSION"
+
+  deploy-production:
+    name: Déploiement production
+    needs: [image, deploy-recette]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Déployer par digest
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: bash scripts/deploy.sh production "$IMAGE"
+
+      - name: Test de fumée
+        env:
+          VERSION: ${{ needs.image.outputs.version }}
+        run: bash scripts/smoke-test.sh "$VERSION"
+
+      - name: Résumé du déploiement
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          VERSION: ${{ needs.image.outputs.version }}
+        run: |
+          {
+            echo "## Déploiement en production réussi"
+            echo ""
+            echo "| Élément | Valeur |"
+            echo "|---|---|"
+            echo "| Image | \`${IMAGE}\` |"
+            echo "| Version | ${VERSION} |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Auteur | ${GITHUB_ACTOR} |"
+          } >> "$GITHUB_STEP_SUMMARY"
