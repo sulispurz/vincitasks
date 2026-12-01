@@ -182,7 +182,7 @@ flowchart LR
 > [!TIP]
 > **Ce que j'ai compris.** Le Dockerfile est la recette, l'image est le résultat figé de cette recette, et le conteneur est une instance de l'image en train de tourner. Une même image peut lancer autant de conteneurs qu'on veut, en recette comme en production : c'est le principe **« build once, deploy many »**.
 
-#### 1.2 Le Dockerfile, ligne par ligne
+#### 1.2 Le Dockerfile (extrait, le fichier complet est à la racine du dépôt)
 
 ```dockerfile
 # Étape 1 : build (installe les dépendances)
