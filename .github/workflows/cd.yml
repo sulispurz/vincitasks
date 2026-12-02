@@ -107,6 +107,7 @@ jobs:
       - name: Déployer par digest
         env:
           IMAGE: ${{ needs.image.outputs.image }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: bash scripts/deploy.sh production "$IMAGE"
 
       - name: Test de fumée
