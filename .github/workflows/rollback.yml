@@ -45,6 +45,8 @@ jobs:
           echo "DEBUT=$(date '+%H:%M:%S')" >> "$GITHUB_ENV"
 
       - name: Déployer la version demandée
+        env:
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
         run: bash scripts/deploy.sh production "$IMAGE"
 
       - name: Test de fumée
