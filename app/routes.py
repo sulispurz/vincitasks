@@ -65,16 +65,23 @@ def complete_task(task_id):
 @bp.get("/tasks/search")
 def search_tasks():
     q = request.args.get("q", "")
-    # Recherche rapide (à revoir)
-    query = "SELECT * FROM tasks WHERE title LIKE '%" + q + "%'"
-    rows = get_db().execute(query).fetchall()
+    # Requête paramétrée : la saisie est transmise comme une valeur, jamais comme du SQL
+    rows = get_db().execute(
+        "SELECT * FROM tasks WHERE title LIKE ?", (f"%{q}%",)
+    ).fetchall()
     return jsonify([_to_dict(r) for r in rows])
 
 
 @bp.post("/tasks/import")
 def import_tasks():
     """Importe une liste de tâches au format YAML."""
-    data = yaml.load(request.get_data(as_text=True), Loader=yaml.Loader)
+    # safe_load n'accepte que des types simples : aucun objet Python ne peut être construit
+    try:
+        data = yaml.safe_load(request.get_data(as_text=True))
+    except yaml.YAMLError:
+        return jsonify(error="Document YAML invalide ou non autorisé"), 400
+    if data is not None and not isinstance(data, list):
+        return jsonify(error="Le document doit être une liste de tâches"), 400
     db = get_db()
     for item in data or []:
         db.execute("INSERT INTO tasks (title) VALUES (?)", (str(item),))
