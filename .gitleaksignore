@@ -1,0 +1,5 @@
+# Secrets de l'ancien app/config.py (commit 8191db4), retirés du code par la PR #15.
+# Révoqués le 2026-12-02 (procédure de remédiation, RAPPORT.md jour 3).
+# PSSI R8 : dérogation validée par le RSSI, à réexaminer avant le 2027-01-01 (30 jours maximum).
+8191db4f9776c3120370c422ec785955bb490ead:app/config.py:aws-access-token:9
+8191db4f9776c3120370c422ec785955bb490ead:app/config.py:generic-api-key:10
