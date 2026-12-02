@@ -43,7 +43,7 @@ jobs:
         run: semgrep scan --config p/python --config p/owasp-top-ten --sarif --output semgrep.sarif
       - name: Envoi du rapport SARIF vers Code scanning
         if: ${{ !cancelled() }}
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         with:
           sarif_file: semgrep.sarif
 
@@ -116,7 +116,7 @@ jobs:
           output: sbom.cdx.json
       - name: Archivage du SBOM
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
