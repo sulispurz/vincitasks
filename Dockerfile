@@ -6,6 +6,10 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # ---------- Étape 2 : image finale ----------
 FROM python:3.12-slim
+# Correctifs de sécurité des paquets système de l'image de base (ex. CVE-2026-124851 sur libzstd1)
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 ARG APP_VERSION=0.0.0-dev
 ENV APP_VERSION=${APP_VERSION} \
     VINCITASKS_DB=/tmp/vincitasks.db \
