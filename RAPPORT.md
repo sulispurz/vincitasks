@@ -1549,7 +1549,9 @@ L'image de VinciTasks est petite (Python slim et quelques paquets pip) : elle se
 | CD | 6 min 41 s (jobs 59 s) | `paths-ignore`, `timeout-minutes` | **0 s et aucune approbation** pour une fusion de doc |
 | DAST | 1 min 12 s | Hérite du `paths-ignore` du CD, `timeout-minutes` | **0 s** pour une fusion de doc |
 
-La fusion de la PR de ce rapport (uniquement `RAPPORT.md` et `captures/`) sert de preuve pour `paths-ignore` : aucune CI, Sécurité, aucun CD ni DAST ne doit apparaître sur `main` après la fusion.
+La fusion de la PR #42 (rapport du jour 4, uniquement `RAPPORT.md` et `captures/`) sert de preuve pour `paths-ignore` : seuls les runs de la **PR** apparaissent (CI #98, Sécurité #68). **Aucune CI, Sécurité, aucun CD ni DAST** ne s'est lancé sur `main` après la fusion, et aucune approbation n'a été demandée.
+
+![Aucun run sur main après la fusion d'une PR de documentation](captures/j4-paths-ignore.png)
 
 > [!TIP]
 > **Ce que j'ai compris.** Une « bonne pratique » appliquée sans mesurer peut **dégrader** les performances. Le cache Docker est utile pour une image lourde, pas pour une image de quelques secondes de build. Le vrai goulot de ce pipeline n'est pas technique : c'est **l'attente de l'approbation humaine**, qui bloque aussi le DAST placé derrière. Autre observation : un seul merge sur `main` a relancé d'un coup 6 PR Dependabot, et donc 6 analyses de Sécurité. Regrouper les mises à jour Dependabot (`groups` dans `dependabot.yml`) réduirait cette rafale.
