@@ -14,6 +14,7 @@ jobs:
   rollback:
     name: Retour arrière en production
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: production
     permissions:
       contents: read
