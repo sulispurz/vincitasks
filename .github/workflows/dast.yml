@@ -1,0 +1,60 @@
+name: DAST
+
+on:
+  workflow_run:
+    workflows: ["CD"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  zap:
+    name: DAST (OWASP ZAP baseline)
+    # Ne s'exécute que si le CD a réussi (ou en lancement manuel)
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          # On scanne exactement le commit que le CD vient de déployer
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Construire et démarrer l'application (recette simulée)
+        run: |
+          docker build -t vincitasks:dast --build-arg APP_VERSION=dast .
+          docker run -d --name vincitasks-dast -p 8000:8000 vincitasks:dast
+
+      - name: Attendre que l'application réponde
+        run: curl -fs --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+
+      - name: Créer une tâche de test
+        run: |
+          curl -fs -X POST http://localhost:8000/tasks \
+            -H "Content-Type: application/json" \
+            -d '{"title":"Tache de test DAST","priority":"haute"}'
+
+      - name: Scan ZAP baseline
+        run: |
+          chmod a+w "$PWD"
+          docker run --rm --network host -v "$PWD:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8000/tasks -c zap-rules.tsv \
+            -r zap-rapport.html -J zap-rapport.json -I
+
+      - name: Archiver les rapports ZAP
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rapport-zap
+          path: |
+            zap-rapport.html
+            zap-rapport.json
+          retention-days: 30
+
+      - name: Arrêter l'application
+        if: always()
+        run: docker rm -f vincitasks-dast || true
