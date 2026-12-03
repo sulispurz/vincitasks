@@ -1,3 +1,5 @@
-10021	FAIL	(X-Content-Type-Options Header Missing)
-10038	WARN	(Content Security Policy (CSP) Header Not Set)
-10049	IGNORE	(Non-Storable Content)
+10021	FAIL	(X-Content-Type-Options manquant : risque XSS par MIME sniffing, PSSI R9)
+10038	FAIL	(CSP default-src none : verrouillée après correction, PSSI R9)
+10063	WARN	(Permissions-Policy : API JSON sans fonction navigateur, risque faible)
+90004	WARN	(CORP absent : risque faible sans cookie de session, à revoir)
+10049	IGNORE	(Cache : traité par Cache-Control no-store)
